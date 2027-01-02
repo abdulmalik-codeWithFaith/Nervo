@@ -1,11 +1,38 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { addDoc, collection, serverTimestamp } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { useAuthState } from "@/lib/hooks/useAuth";
 
 type CallStatus = "idle" | "ai-speaking" | "listening" | "processing";
 
 interface Turn { role: "ai" | "user"; text: string; }
+
+// TypeScript's DOM types don't include the speech recognition API,
+// so declare the parts this page uses.
+interface SpeechRecognitionEvent {
+  resultIndex: number;
+  results: SpeechRecognitionResultList;
+}
+interface SpeechRecognitionErrorEvent { error: string; }
+interface SpeechRecognition {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onstart:  (() => void) | null;
+  onresult: ((e: SpeechRecognitionEvent) => void) | null;
+  onend:    (() => void) | null;
+  onerror:  ((e: SpeechRecognitionErrorEvent) => void) | null;
+  start(): void;
+  abort(): void;
+}
+type SpeechRecognitionCtor = new () => SpeechRecognition;
+type SpeechWindow = Window & {
+  SpeechRecognition?: SpeechRecognitionCtor;
+  webkitSpeechRecognition?: SpeechRecognitionCtor;
+};
 
 const QUESTIONS = [
   "Tell me about yourself and what draws you to this role.",
@@ -37,6 +64,33 @@ function speak(text: string, onEnd: () => void) {
 
 export default function PracticePage() {
   const router = useRouter();
+  const { user } = useAuthState();
+  const answersRef = useRef<{ question: string; answer: string }[]>([]);
+  const startedAtRef = useRef(0);
+  const saveRef = useRef<Promise<void> | null>(null);
+  const currentQuestionRef = useRef(QUESTIONS[0]);
+  const callIdRef = useRef(0);
+  const [saving, setSaving] = useState(false);
+
+  // Ask our own server, which talks to the AI service.
+  async function callAI(action: "question" | "score") {
+    if (!user) return null;
+    try {
+      const res = await fetch("/api/interview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
+        body: JSON.stringify({
+          action, role: targetRole || "Software Engineer", level: experienceLevel,
+          type: interviewType, history: answersRef.current,
+        }),
+        signal: AbortSignal.timeout(30000),
+      });
+      return res.ok ? await res.json() : null;
+    } catch (e) {
+      console.error("AI request failed", e);
+      return null;
+    }
+  }
   const [screen, setScreen] = useState<"setup" | "call">("setup");
   const [targetRole, setTargetRole] = useState("");
   const [interviewType, setInterviewType] = useState("General");
@@ -58,87 +112,187 @@ export default function PracticePage() {
   const formatTime = (s: number) =>
     `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
-  const startListening = useCallback(() => {
-    if (typeof window === "undefined") return;
-    const SR = window.SpeechRecognition || (window as any).webkitSpeechRecognition;
+  // Refs hold values that speech callbacks need to read at the time they run.
+  const questionIndexRef = useRef(0);
+  const mutedRef = useRef(false);
+  const activeRef = useRef(false);   // true only while a call is running
+  const pendingQuestionRef = useRef(false); // true while the AI is speaking or about to
+  const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const answerRef = useRef<(answer: string) => void>(() => {});
+
+  // Stop the microphone without letting onend or onerror restart it.
+  const stopListening = useCallback(() => {
+    if (retryRef.current) clearTimeout(retryRef.current);
+    const rec = recognitionRef.current;
+    recognitionRef.current = null;
+    if (rec) {
+      rec.onstart = rec.onresult = rec.onend = rec.onerror = null;
+      rec.abort();
+    }
+  }, []);
+
+  const startListening = useCallback(function listen() {
+    if (!activeRef.current || mutedRef.current) return;
+    const w = window as SpeechWindow;
+    const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
     if (!SR) { setMicError("Speech recognition not supported. Please use Chrome."); return; }
+    stopListening();
     const rec = new SR();
     rec.continuous = false; rec.interimResults = true; rec.lang = "en-US";
     recognitionRef.current = rec;
+    let heard = "";
+    let blocked = false;
     rec.onstart  = () => { setLiveCaption(""); setCallStatus("listening"); };
-    rec.onresult = (e: SpeechRecognitionEvent) => {
+    rec.onresult = (e) => {
       let interim = "", final = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const t = e.results[i][0].transcript;
         if (e.results[i].isFinal) final += t; else interim += t;
       }
-      setLiveCaption(final || interim);
+      heard = final || interim;
+      setLiveCaption(heard);
     };
     rec.onend = () => {
-      setLiveCaption(prev => {
-        const captured = prev.trim();
-        if (captured) handleUserAnswer(captured);
-        else { setCallStatus("listening"); setTimeout(() => startListening(), 600); }
-        return "";
-      });
+      recognitionRef.current = null;
+      setLiveCaption("");
+      if (blocked) return;
+      const captured = heard.trim();
+      if (captured) answerRef.current(captured);
+      else retryRef.current = setTimeout(listen, 600);
     };
-    rec.onerror = (e: SpeechRecognitionErrorEvent) => {
-      if (e.error === "no-speech") setTimeout(() => startListening(), 800);
-      else if (e.error === "not-allowed") { setMicError("Microphone access denied."); setCallStatus("idle"); }
+    rec.onerror = (e) => {
+      if (e.error === "not-allowed") {
+        blocked = true;
+        setMicError("Microphone access denied."); setCallStatus("idle");
+      }
+      // Other errors are followed by onend, which retries.
     };
     rec.start();
-  }, []);
+  }, [stopListening]);
 
   const aiSpeak = useCallback((text: string, done = false) => {
+    if (!activeRef.current) return;
+    pendingQuestionRef.current = true;
     setCallStatus("ai-speaking");
     setAiCaption(text);
     setTranscript(prev => [...prev, { role: "ai", text }]);
     speak(text, () => {
-      if (done) { setInterviewDone(true); setCallStatus("idle"); setAiCaption(""); return; }
-      setCallStatus("listening"); setAiCaption(""); startListening();
+      if (!activeRef.current) return;
+      pendingQuestionRef.current = false;
+      setAiCaption("");
+      if (done) { activeRef.current = false; setInterviewDone(true); setCallStatus("idle"); return; }
+      if (mutedRef.current) { setCallStatus("idle"); return; }
+      setCallStatus("listening"); startListening();
     });
   }, [startListening]);
 
-  const handleUserAnswer = useCallback((answer: string) => {
+  // Not memoised: it must see the signed-in user and the chosen settings.
+  function handleUserAnswer(answer: string) {
+    pendingQuestionRef.current = true;
     setCallStatus("processing");
     setTranscript(prev => [...prev, { role: "user", text: answer }]);
-    setTimeout(() => {
-      const nextIndex = questionIndex + 1;
+    answersRef.current.push({ question: currentQuestionRef.current, answer });
+    const callId = callIdRef.current;
+    (async () => {
+      const nextIndex = questionIndexRef.current + 1;
       if (nextIndex < QUESTIONS.length) {
+        const reply = await callAI("question");
+        // Ignore the reply if this call ended while we were waiting.
+        if (callId !== callIdRef.current || !activeRef.current) return;
         const fu = FOLLOW_UPS[Math.floor(Math.random() * FOLLOW_UPS.length)];
+        const question: string = reply?.question ?? QUESTIONS[nextIndex];
+        currentQuestionRef.current = question;
+        questionIndexRef.current = nextIndex;
         setQuestionIndex(nextIndex);
-        aiSpeak(`${fu} ${QUESTIONS[nextIndex]}`);
+        aiSpeak(reply?.question ? question : `${fu} ${question}`);
       } else {
-        aiSpeak("That wraps up our session. You gave some really thoughtful answers. Give me a moment and I'll take you to your feedback report.", true);
+        aiSpeak("That wraps up our session. Thank you for practising with me.", true);
       }
-    }, 600);
-  }, [questionIndex, aiSpeak]);
+    })();
+  }
+
+  useEffect(() => { answerRef.current = handleUserAnswer; });
+
+  // Release the mic, voice and timers when the call ends or the page closes.
+  const cleanUp = useCallback(() => {
+    activeRef.current = false;
+    stopListening();
+    window.speechSynthesis?.cancel();
+    if (timerRef.current) clearInterval(timerRef.current);
+  }, [stopListening]);
+
+  useEffect(() => cleanUp, [cleanUp]);
+
+  // Save the session once, and only if something was answered.
+  function saveSession() {
+    if (!user || answersRef.current.length === 0) return Promise.resolve();
+    if (!saveRef.current) {
+      const minutes = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 60000));
+      setSaving(true);
+      saveRef.current = (async () => {
+        const result = await callAI("score"); // null if the AI is unavailable
+        await addDoc(collection(db, "practiceSessions"), {
+          userId:        user.uid,
+          role:          targetRole || "Software Engineer",
+          interviewType,
+          duration:      `${minutes} min`,
+          answers:       answersRef.current,
+          scores:        result?.scores ?? null,
+          feedback:      result?.feedback ?? "",
+          createdAt:     serverTimestamp(),
+        });
+      })()
+        .catch(e => console.error("Could not save the session", e))
+        .finally(() => setSaving(false));
+    }
+    return saveRef.current;
+  }
+
+  useEffect(() => {
+    if (interviewDone) saveSession();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [interviewDone]);
 
   function startCall() {
+    answersRef.current = [];
+    currentQuestionRef.current = QUESTIONS[0];
+    callIdRef.current += 1;
+    saveRef.current = null;
+    startedAtRef.current = Date.now();
     setTranscript([]); setQuestionIndex(0); setCallDuration(0);
     setInterviewDone(false); setLiveCaption(""); setAiCaption(""); setMicError("");
     setScreen("call");
+    setMuted(false);
+    mutedRef.current = false;
+    questionIndexRef.current = 0;
+    activeRef.current = true;
+    pendingQuestionRef.current = true;
     timerRef.current = setInterval(() => setCallDuration(d => d + 1), 1000);
-    setTimeout(() => {
+    retryRef.current = setTimeout(() => {
       const opening = `Hi! I'm your Nervo AI interviewer. Today we're running a ${interviewType.toLowerCase()} interview for a ${targetRole || "Software Engineer"} role at the ${experienceLevel} level. Speak naturally and take your time. Let's begin. ${QUESTIONS[0]}`;
       aiSpeak(opening);
     }, 500);
   }
 
-  function endCall() {
-    window.speechSynthesis.cancel();
-    if (recognitionRef.current) recognitionRef.current.abort();
-    if (timerRef.current) clearInterval(timerRef.current);
+  async function endCall() {
+    cleanUp();
+    await saveSession();
     router.push("/dashboard/feedback");
   }
 
   function toggleMute() {
-    if (!muted) {
-      if (recognitionRef.current) recognitionRef.current.abort();
-      setMuted(true); setCallStatus("idle");
+    const next = !mutedRef.current;
+    mutedRef.current = next;
+    setMuted(next);
+    // While the AI is speaking or a question is on its way,
+    // aiSpeak decides whether to listen once it finishes.
+    if (pendingQuestionRef.current || !activeRef.current) return;
+    if (next) {
+      stopListening();
+      setLiveCaption("");
+      setCallStatus("idle");
     } else {
-      setMuted(false);
-      if (!interviewDone && !aiCaption) { setCallStatus("listening"); startListening(); }
+      startListening();
     }
   }
 
@@ -393,6 +547,8 @@ export default function PracticePage() {
             </button>
             <p className="mic-note">
               Nervo will request <span>microphone access</span> · Works best in Chrome
+              <br />
+              Your answers are processed by a third-party AI service that may use them for training. Don&apos;t share personal details.
             </p>
           </div>
         </div>
@@ -435,7 +591,8 @@ export default function PracticePage() {
                 {callStatus === "ai-speaking" ? aiCaption.slice(0, 55) + (aiCaption.length > 55 ? "…" : "") :
                  callStatus === "listening"   ? "Listening — speak your answer" :
                  callStatus === "processing"  ? "Got it, thinking…" :
-                 interviewDone               ? "Interview complete ✓" : "Connecting…"}
+                 interviewDone               ? "Interview complete ✓" :
+                 muted                       ? "Muted" : "Connecting…"}
               </p>
 
               {/* caption / mic ring */}
@@ -462,17 +619,18 @@ export default function PracticePage() {
                 <button className={`ctrl ctrl-mute ${muted ? "muted" : ""}`} onClick={toggleMute} title={muted ? "Unmute" : "Mute"}>
                   {muted ? "🔇" : "🎤"}
                 </button>
-                <button className="ctrl ctrl-end" onClick={endCall} title="End call">📵</button>
+                <button className="ctrl ctrl-end" onClick={endCall} disabled={saving} title="End call">📵</button>
               </div>
 
+              {saving && !interviewDone && <p className="status-text">Saving and scoring your answers…</p>}
               {micError && <p className="mic-err">{micError}</p>}
             </div>
           </div>
 
           {interviewDone && (
             <div className="done-banner">
-              <p>Interview complete — your report is ready.</p>
-              <button className="btn-see-results" onClick={endCall}>View feedback →</button>
+              <p>{saving ? "Saving and scoring your answers…" : "Interview complete."}</p>
+              <button className="btn-see-results" onClick={endCall} disabled={saving}>View feedback →</button>
             </div>
           )}
         </>

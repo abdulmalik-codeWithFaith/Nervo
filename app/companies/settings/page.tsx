@@ -1,6 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { doc, getDoc, updateDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { useAuthState } from "@/lib/hooks/useAuth";
 import {
   Building2, Users, CreditCard, Bell, Plug,
   Check, Loader2, Mail, Trash2, UserPlus,
@@ -42,6 +45,22 @@ export default function SettingsPage() {
   const [about, setAbout] = useState("");
   const [saved, setSaved] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState("");
+  const [profileReady, setProfileReady] = useState(false);
+  const { user } = useAuthState();
+
+  // Fill the form with what's already saved.
+  useEffect(() => {
+    if (!user) return;
+    getDoc(doc(db, "users", user.uid)).then(snap => {
+      const d = snap.data() ?? {};
+      setCompanyName(d.companyName ?? "");
+      setWebsite(d.website ?? "");
+      setIndustry(d.industry ?? "");
+      setAbout(d.about ?? "");
+      setProfileReady(true);
+    }).catch(() => setProfileError("Could not load your profile. Reload the page."));
+  }, [user]);
 
   // ── Team invite state ──
   const [inviteEmail, setInviteEmail] = useState("");
@@ -62,13 +81,17 @@ export default function SettingsPage() {
   }
 
   async function handleSaveProfile() {
-    setSavingProfile(true);
-    // TODO: persist to Firestore
-    // await updateDoc(doc(db, "users", user.uid), { companyName, website, industry, about });
-    await new Promise(r => setTimeout(r, 700));
-    setSavingProfile(false);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1800);
+    if (!user) return;
+    setSavingProfile(true); setProfileError("");
+    try {
+      await updateDoc(doc(db, "users", user.uid), { companyName, website, industry, about });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 1800);
+    } catch {
+      setProfileError("Could not save your changes.");
+    } finally {
+      setSavingProfile(false);
+    }
   }
 
   function handleInvite() {
@@ -274,6 +297,7 @@ export default function SettingsPage() {
                 <input
                   className="set-input"
                   placeholder={loading ? "Loading…" : savedName || "e.g. Acme Inc."}
+                  disabled={!profileReady}
                   value={companyName}
                   onChange={e => setCompanyName(e.target.value)}
                 />
@@ -310,11 +334,12 @@ export default function SettingsPage() {
                 />
               </div>
 
-              <button className="set-save-btn" disabled={savingProfile} onClick={handleSaveProfile}>
+              <button className="set-save-btn" disabled={savingProfile || !profileReady} onClick={handleSaveProfile}>
                 {savingProfile ? <Loader2 className="spin" /> : <Check />}
                 {savingProfile ? "Saving…" : "Save changes"}
               </button>
               {saved && <span className="set-saved-tag"><Check />Saved</span>}
+              {profileError && <p style={{ color: "#f87171", fontSize: 12, marginTop: 10 }}>{profileError}</p>}
             </>
           )}
 

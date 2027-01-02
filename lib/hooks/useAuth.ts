@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
@@ -13,7 +12,7 @@ import {
   updateProfile,
   type User,
 } from "firebase/auth";
-import { doc, setDoc, serverTimestamp } from "firebase/firestore";
+import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "../firebase";
 
 export type AccountType = "company" | "candidate";
@@ -145,15 +144,20 @@ export function useAuthActions() {
       const provider = new GoogleAuthProvider();
       const cred = await signInWithPopup(auth, provider);
 
-      // Only write a user doc if this is a brand-new sign-up flow
+      // Create the user doc only on first sign-up, so an existing
+      // account keeps its type and creation date.
       if (accountType) {
-        await setDoc(doc(db, "users", cred.user.uid), {
-          uid: cred.user.uid,
-          name: cred.user.displayName ?? "",
-          email: cred.user.email ?? "",
-          accountType,
-          createdAt: serverTimestamp(),
-        }, { merge: true });
+        const userRef = doc(db, "users", cred.user.uid);
+        const existing = await getDoc(userRef);
+        if (!existing.exists()) {
+          await setDoc(userRef, {
+            uid: cred.user.uid,
+            name: cred.user.displayName ?? "",
+            email: cred.user.email ?? "",
+            accountType,
+            createdAt: serverTimestamp(),
+          });
+        }
       }
 
       return cred.user;

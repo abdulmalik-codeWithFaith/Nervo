@@ -29,8 +29,16 @@ const STEP_LABELS = [
 ];
 
 export default function NewCampaignPage() {
+  const { companyName, loading } = useCompanyProfile();
+
+  // Wait for the saved company name, because the wizard's first step depends on it.
+  if (loading) return <p style={{ textAlign: "center", color: "#8b8aa6", fontSize: 13 }}>Loading…</p>;
+
+  return <CampaignWizard existingCompanyName={companyName} />;
+}
+
+function CampaignWizard({ existingCompanyName }: { existingCompanyName: string }) {
   const router = useRouter();
-  const { companyName: existingCompanyName, loading: companyLoading } = useCompanyProfile();
   const { createCampaign, submitting, error: createError } = useCreateCampaign();
 
   // If company name already exists, skip step 0
@@ -110,13 +118,13 @@ export default function NewCampaignPage() {
     });
 
     if (id) {
-      setGeneratedLink(`nervo.vercel.app/apply/${token}`);
+      setGeneratedLink(`${window.location.origin}/apply/${id}`);
     }
   }
 
   function copyLink() {
     if (!generatedLink) return;
-    navigator.clipboard.writeText(`https://${generatedLink}`);
+    navigator.clipboard.writeText(generatedLink);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   }
@@ -242,8 +250,7 @@ export default function NewCampaignPage() {
               <div className="wiz-title">Campaign is live</div>
               <p className="wiz-sub" style={{ marginTop: 0 }}>
                 Share this link anywhere — LinkedIn, job boards, your careers page.
-                Applicants who submit will pick an interview slot and get an
-                invite email automatically.
+                Applicants who submit will pick one of your interview slots.
               </p>
               <div className="wiz-link-box">
                 <span>🔗</span>

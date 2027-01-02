@@ -3,8 +3,6 @@
 // app/dashboard/page.tsx
 
 import Link from "next/link";
-import { useState } from "react";
-import CandidateSidebar from "@/components/dashboard/CandidateSidebar";
 import {
   useCandidateProfile,
   usePracticeSessions,
@@ -64,9 +62,9 @@ function EmptySessions() {
 // ── Main page ─────────────────────────────────────────────
 export default function DashboardPage() {
   const { profile, loading: profileLoading } = useCandidateProfile();
-  const { sessions, loading: sessionsLoading } = usePracticeSessions(5);
+  const { sessions, loading: sessionsLoading } = usePracticeSessions();
   const stats = useDashboardStats(sessions);
-  const [collapsed, setCollapsed] = useState(false);
+  const scored = sessions.flatMap(s => (s.scores ? [s.scores] : []));
 
   const loading = profileLoading || sessionsLoading;
 
@@ -77,10 +75,7 @@ export default function DashboardPage() {
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
   return (
-    <div style={{ display: "flex" }}>
-      <CandidateSidebar collapsed={collapsed} onToggle={() => setCollapsed(c => !c)} />
-
-      <div style={{ flex: 1, marginLeft: collapsed ? 68 : 224, transition: "margin-left 0.22s ease" }}>
+    <>
 
       <style>{`
         /* ── stat cards ── */
@@ -310,8 +305,8 @@ export default function DashboardPage() {
                 <EmptySessions />
               </div>
             ) : (
-              sessions.map(s => {
-                const score = avg(s.scores);
+              sessions.slice(0, 5).map(s => {
+                const score = s.scores ? avg(s.scores) : null;
                 return (
                   <Link href="/dashboard/feedback" className="db-session-row" key={s.id}>
                     <div className="db-session-icon">🎙</div>
@@ -319,7 +314,7 @@ export default function DashboardPage() {
                       <div className="db-session-role">{s.role}</div>
                       <div className="db-session-meta">{s.interviewType} · {s.date} · {s.duration}</div>
                     </div>
-                    <div className="db-session-score" style={{ color: scoreColor(score) }}>{score}</div>
+                    <div className="db-session-score" style={{ color: score === null ? "#4f4e6a" : scoreColor(score) }}>{score ?? "—"}</div>
                     <span className="db-session-arrow">→</span>
                   </Link>
                 );
@@ -342,20 +337,20 @@ export default function DashboardPage() {
                     </div>
                   ))}
                 </div>
-              ) : sessions.length === 0 ? (
+              ) : scored.length === 0 ? (
                 <div style={{ padding: "16px 20px" }}>
                   <p style={{ fontSize: 12, color: "#4f4e6a", textAlign: "center", padding: "12px 0" }}>
-                    Complete an interview to see your scores.
+                    No scores yet.
                   </p>
                 </div>
               ) : (
                 <div className="db-score-bars">
                   {(() => {
-                    const n = sessions.length;
-                    const t = Math.round(sessions.reduce((s, x) => s + x.scores.tech, 0) / n);
-                    const c = Math.round(sessions.reduce((s, x) => s + x.scores.comm, 0) / n);
-                    const f = Math.round(sessions.reduce((s, x) => s + x.scores.conf, 0) / n);
-                    const p = Math.round(sessions.reduce((s, x) => s + x.scores.prob, 0) / n);
+                    const n = scored.length;
+                    const t = Math.round(scored.reduce((s, x) => s + x.tech, 0) / n);
+                    const c = Math.round(scored.reduce((s, x) => s + x.comm, 0) / n);
+                    const f = Math.round(scored.reduce((s, x) => s + x.conf, 0) / n);
+                    const p = Math.round(scored.reduce((s, x) => s + x.prob, 0) / n);
                     return [
                       { name: "Technical",       val: t, color: "#818cf8" },
                       { name: "Communication",   val: c, color: "#38bdf8" },
@@ -411,7 +406,6 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
-      </div>
-    </div>
+    </>
   );
 }

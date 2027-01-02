@@ -3,39 +3,32 @@
 import Link from "next/link";
 import { useState } from "react";
 import { CompaniesStyles, StatCard, CampaignStatus, EmptyState } from "@/components/companies-ui";
-
-const CAMPAIGNS = [
-  { id: 1, title: "Senior Product Designer",  dept: "Design",       status: "Active", candidates: 14, shortlist: 3, created: "Jun 22", applicantCap: 20, applicantCount: 14, link: "nervo.ai/apply/spd-x1" },
-  { id: 2, title: "Backend Engineer (Node)",  dept: "Engineering",  status: "Active", candidates: 22, shortlist: 5, created: "Jun 20", applicantCap: 25, applicantCount: 22, link: "nervo.ai/apply/be-x2"  },
-  { id: 3, title: "Growth Marketer",          dept: "Marketing",    status: "Paused", candidates: 7,  shortlist: 0, created: "Jun 18", applicantCap: 15, applicantCount: 7,  link: "nervo.ai/apply/gm-x3"  },
-  { id: 4, title: "Product Manager",          dept: "Product",      status: "Closed", candidates: 31, shortlist: 4, created: "Jun 1",  applicantCap: 30, applicantCount: 31, link: "nervo.ai/apply/pm-x4"  },
-];
+import { useCampaigns } from "@/lib/hooks/useCompanyData";
 
 type Filter = "All" | "Active" | "Paused" | "Closed" | "Draft";
 
 export default function CampaignsPage() {
+  const { campaigns, loading, error } = useCampaigns();
   const [filter, setFilter] = useState<Filter>("All");
-  const [copied, setCopied] = useState<number | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
 
-  // A campaign is effectively closed once applicantCount reaches applicantCap,
-  // regardless of the status field the company set manually.
-  const withComputedStatus = CAMPAIGNS.map(c => ({
-    ...c,
-    status: c.applicantCount >= c.applicantCap ? "Closed" : c.status,
-  }));
+  const filtered = filter === "All" ? campaigns : campaigns.filter(c => c.status === filter);
+  const activeCount = campaigns.filter(c => c.status === "Active").length;
+  const applicantTotal = campaigns.reduce((sum, c) => sum + c.applicantCount, 0);
 
-  const filtered = filter === "All" ? withComputedStatus : withComputedStatus.filter(c => c.status === filter);
-
-  function copyLink(id: number, link: string) {
-    navigator.clipboard.writeText(`https://${link}`);
+  function copyLink(id: string) {
+    navigator.clipboard.writeText(`${window.location.origin}/apply/${id}`);
     setCopied(id); setTimeout(() => setCopied(null), 1800);
   }
+
+  if (loading) return <p style={{ color: "#8b8aa6", fontSize: 13 }}>Loading…</p>;
+  if (error) return <p style={{ color: "#f87171", fontSize: 13 }}>{error}</p>;
 
   return (
     <>
       <CompaniesStyles />
       <style>{`
-        .cmp-stats { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; margin-bottom: 26px; }
+        .cmp-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 26px; }
 
         /* filters */
         .filter-row { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
@@ -109,10 +102,9 @@ export default function CampaignsPage() {
 
       {/* stats */}
       <div className="cmp-stats anim-1">
-        <StatCard icon="📋" num="4"  label="Total campaigns"     colorClass="stat-purple" />
-        <StatCard icon="✅" num="2"  label="Active now"          delta="↑ 1 new"  deltaType="up" colorClass="stat-green" />
-        <StatCard icon="👥" num="74" label="Total applicants"    delta="+12 this week" deltaType="up" colorClass="stat-blue" />
-        <StatCard icon="⭐" num="12" label="Total shortlisted"   colorClass="stat-amber" />
+        <StatCard icon="📋" num={String(campaigns.length)} label="Total campaigns"  colorClass="stat-purple" />
+        <StatCard icon="✅" num={String(activeCount)}      label="Active now"       colorClass="stat-green" />
+        <StatCard icon="👥" num={String(applicantTotal)}   label="Total applicants" colorClass="stat-blue" />
       </div>
 
       {/* filters + new btn */}
@@ -144,25 +136,12 @@ export default function CampaignsPage() {
               <div className="cmp-card" key={c.id}>
                 <div className="cmp-card-top">
                   <div>
-                    <div className="cmp-card-title">{c.title}</div>
-                    <div className="cmp-card-dept">{c.dept} · Created {c.created}</div>
+                    <div className="cmp-card-title">{c.role}</div>
+                    <div className="cmp-card-dept">
+                      {c.yearsExperience} · Created {new Date(c.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                    </div>
                   </div>
                   <CampaignStatus status={c.status} />
-                </div>
-
-                <div className="cmp-metrics" style={{background:"rgba(255,255,255,0.02)",borderRadius:10,border:"1px solid rgba(255,255,255,0.06)"}}>
-                  <div className="cmp-metric">
-                    <div className="cm-num">{c.candidates}</div>
-                    <div className="cm-lbl">Interviewed</div>
-                  </div>
-                  <div className="cmp-metric">
-                    <div className="cm-num" style={{color:"#4ade80"}}>{c.shortlist}</div>
-                    <div className="cm-lbl">Shortlisted</div>
-                  </div>
-                  <div className="cmp-metric">
-                    <div className="cm-num" style={{color:"#a78bfa"}}>{c.candidates - c.shortlist}</div>
-                    <div className="cm-lbl">Reviewed</div>
-                  </div>
                 </div>
 
                 {/* applicant cap progress */}
@@ -179,13 +158,13 @@ export default function CampaignsPage() {
                 <div className="cmp-actions">
                   <div className="cmp-link-box">
                     <span>🔗</span>
-                    <span className="cmp-link-text">{c.link}</span>
+                    <span className="cmp-link-text">/apply/{c.id}</span>
                     <button
                       className="cmp-copy-btn"
-                      disabled={capReached}
-                      onClick={() => !capReached && copyLink(c.id, c.link)}
+                      disabled={c.status !== "Active"}
+                      onClick={() => copyLink(c.id)}
                     >
-                      {capReached ? "Closed" : copied === c.id ? "Copied ✓" : "Copy"}
+                      {c.status !== "Active" ? c.status : copied === c.id ? "Copied ✓" : "Copy"}
                     </button>
                   </div>
                   {capReached && <span className="cmp-cap-full">Cap reached</span>}
@@ -193,7 +172,7 @@ export default function CampaignsPage() {
 
                 <div style={{display:"flex",gap:8}}>
                   <Link href={`/companies/campaigns/${c.id}`} className="btn btn-outline" style={{flex:1,justifyContent:"center",padding:"9px 0",fontSize:12}}>
-                    View candidates →
+                    View applicants →
                   </Link>
                   <Link href={`/companies/campaigns/${c.id}/edit`} className="btn btn-ghost" style={{padding:"9px 14px",fontSize:12}}>
                     Edit

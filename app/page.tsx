@@ -596,7 +596,7 @@ export default function LandingPage() {
             <Link href="/get-started" className="btn-primary">
               Start hiring with Nervo →
             </Link>
-            <Link href="/practice" className="btn-secondary">
+            <Link href="/dashboard/practice" className="btn-secondary">
               Practice an interview
             </Link>
           </div>
@@ -720,7 +720,7 @@ export default function LandingPage() {
                 </li>
               ))}
             </ul>
-            <Link href="/practice" className="audience-link link-blue">
+            <Link href="/dashboard/practice" className="audience-link link-blue">
               Start practicing free →
             </Link>
           </div>
@@ -915,7 +915,7 @@ export default function LandingPage() {
             <Link href="/companies" className="btn-primary">
               Start a hiring campaign →
             </Link>
-            <Link href="/practice" className="btn-secondary">
+            <Link href="/dashboard/practice" className="btn-secondary">
               Practice an interview
             </Link>
           </div>

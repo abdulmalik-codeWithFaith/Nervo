@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useAuthState } from "@/lib/hooks/useAuth";
 import { useState } from "react";
 
 export interface SidebarProps {
@@ -16,10 +17,12 @@ const NAV = [
   { href: "/companies/settings",     icon: "⚙️", label: "Settings"    },
 ];
 
-const USER = { name: "Sarah Chen", role: "Head of Talent", avatar: "SC" };
 
 export default function CompaniesSidebar({ collapsed = false, onToggle }: SidebarProps) {
   const pathname = usePathname();
+  const { user } = useAuthState();
+  const name = user?.displayName || user?.email || "Account";
+  const initials = name.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase();
 
   return (
     <>
@@ -166,10 +169,10 @@ export default function CompaniesSidebar({ collapsed = false, onToggle }: Sideba
         </div>
 
         <div className="csb-user">
-          <div className="csb-avatar">{USER.avatar}</div>
+          <div className="csb-avatar">{initials}</div>
           <div className="csb-user-info">
-            <div className="csb-uname">{USER.name}</div>
-            <div className="csb-urole">{USER.role}</div>
+            <div className="csb-uname">{name}</div>
+            <div className="csb-urole">{user?.email}</div>
           </div>
         </div>
       </aside>

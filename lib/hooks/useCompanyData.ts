@@ -48,31 +48,35 @@ export interface NewCampaignInput {
 
 // ── Fetch company profile from users/{uid} ────────────────
 export function useCompanyProfile() {
-  const { user } = useAuthState();
+  const { user, initializing } = useAuthState();
   const [companyName, setCompanyName] = useState<string>("");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (initializing) return; // still finding out who is signed in
     if (!user) { setLoading(false); return; }
     getDoc(doc(db, "users", user.uid)).then(snap => {
       if (snap.exists()) {
         const d = snap.data();
         setCompanyName(d.companyName ?? "");
       }
-      setLoading(false);
-    });
-  }, [user]);
+    })
+      .catch(e => console.error("Could not load company profile", e))
+      .finally(() => setLoading(false));
+  }, [user, initializing]);
 
   return { companyName, loading };
 }
 
 // ── Fetch all campaigns belonging to this company ─────────
 export function useCampaigns() {
-  const { user } = useAuthState();
+  const { user, initializing } = useAuthState();
+  const [error, setError] = useState("");
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (initializing) return;
     if (!user) { setLoading(false); return; }
 
     const q = query(
@@ -102,11 +106,15 @@ export function useCampaigns() {
         };
       });
       setCampaigns(data);
-      setLoading(false);
-    });
-  }, [user]);
+    })
+      .catch(e => {
+        console.error("Could not load campaigns", e);
+        setError("Could not load your campaigns.");
+      })
+      .finally(() => setLoading(false));
+  }, [user, initializing]);
 
-  return { campaigns, loading };
+  return { campaigns, loading, error };
 }
 
 // ── Create a new campaign (writes to Firestore) ───────────
@@ -149,14 +157,47 @@ export function useCreateCampaign() {
   return { createCampaign, submitting, error };
 }
 
-// ── Increment applicant count when someone applies ────────
-// Called from the public /apply/[token] flow after a valid
-// submission. Returns false if the cap has already been hit,
-// so the caller can show the "position closed" page.
-export async function incrementApplicantCount(campaignId: string, applicantCap: number, currentCount: number): Promise<boolean> {
-  if (currentCount >= applicantCap) return false;
-  await updateDoc(doc(db, "campaigns", campaignId), {
-    applicantCount: increment(1),
-  });
-  return true;
+// ── Everyone who has applied to this company's campaigns ──
+export interface Application {
+  id:         string;
+  campaignId: string;
+  name:       string;
+  email:      string;
+  slot:       string;
+  createdAt:  number;
+}
+
+export function useApplications() {
+  const { user, initializing } = useAuthState();
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (initializing) return;
+    if (!user) { setLoading(false); return; }
+
+    getDocs(query(collection(db, "applications"), where("companyId", "==", user.uid)))
+      .then(snap => {
+        const data: Application[] = snap.docs.map(d => {
+          const r = d.data();
+          return {
+            id:         d.id,
+            campaignId: r.campaignId ?? "",
+            name:       r.name ?? "",
+            email:      r.email ?? "",
+            slot:       r.slot ?? "",
+            createdAt:  r.createdAt?.toDate?.().getTime() ?? 0,
+          };
+        });
+        setApplications(data.sort((a, b) => b.createdAt - a.createdAt)); // newest first
+      })
+      .catch(e => {
+        console.error("Could not load applications", e);
+        setError("Could not load applicants.");
+      })
+      .finally(() => setLoading(false));
+  }, [user, initializing]);
+
+  return { applications, loading, error };
 }
