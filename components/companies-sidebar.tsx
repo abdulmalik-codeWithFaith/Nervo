@@ -1,25 +1,34 @@
 "use client";
 
+import { ChevronLeft, ChevronRight, ClipboardList, LayoutDashboard, LogOut, Settings, Users } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useAuthState } from "@/lib/hooks/useAuth";
-import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useAuthActions, useAuthState } from "@/lib/hooks/useAuth";
 
 export interface SidebarProps {
   collapsed?: boolean;
   onToggle?: () => void;
+  mobileOpen?: boolean;
+  onClose?: () => void;
 }
 
 const NAV = [
-  { href: "/companies",              icon: "⊞",  label: "Dashboard"   },
-  { href: "/companies/campaigns",    icon: "📋", label: "Campaigns"   },
-  { href: "/companies/candidates",   icon: "👥", label: "Candidates"  },
-  { href: "/companies/settings",     icon: "⚙️", label: "Settings"    },
+  { href: "/companies",              icon: <LayoutDashboard size="1em" />,  label: "Dashboard"   },
+  { href: "/companies/campaigns",    icon: <ClipboardList size="1em" />, label: "Campaigns"   },
+  { href: "/companies/candidates",   icon: <Users size="1em" />, label: "Candidates"  },
+  { href: "/companies/settings",     icon: <Settings size="1em" />, label: "Settings"    },
 ];
 
 
-export default function CompaniesSidebar({ collapsed = false, onToggle }: SidebarProps) {
+export default function CompaniesSidebar({ collapsed = false, onToggle, mobileOpen = false, onClose }: SidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { signOut } = useAuthActions();
+
+  async function handleSignOut() {
+    await signOut();
+    router.replace("/get-started");
+  }
   const { user } = useAuthState();
   const name = user?.displayName || user?.email || "Account";
   const initials = name.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase();
@@ -125,6 +134,14 @@ export default function CompaniesSidebar({ collapsed = false, onToggle }: Sideba
         }
         .csb-upgrade a:hover { opacity: 0.85; }
 
+        /* sign out */
+        .csb-signout {
+          margin: 6px 8px; padding: 9px 10px; border-radius: 9px;
+          display: flex; align-items: center; gap: 11px; cursor: pointer;
+          background: rgba(239,68,68,0.07); border: 1px solid rgba(239,68,68,0.18);
+          color: #f87171; font-size: 13px; font-family: inherit; white-space: nowrap;
+        }
+
         /* user */
         .csb-user {
           padding: 12px 10px; border-top: 1px solid rgba(255,255,255,0.05);
@@ -141,10 +158,14 @@ export default function CompaniesSidebar({ collapsed = false, onToggle }: Sideba
         .csb-urole { font-size: 10px; color: #4f4e6a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       `}</style>
 
-      <aside className="csb">
+      <aside
+        className={`csb side-drawer ${mobileOpen ? "open" : ""}`}
+        // Close the phone menu after choosing a page.
+        onClick={e => { if ((e.target as HTMLElement).closest("a")) onClose?.(); }}
+      >
         <div className="csb-top">
           <Link href="/companies" className="csb-logo">Nervo</Link>
-          <button className="csb-toggle" onClick={onToggle}>{collapsed ? "→" : "←"}</button>
+          <button className="csb-toggle side-toggle" onClick={onToggle} aria-label="Collapse menu">{collapsed ? <ChevronRight size="1em" /> : <ChevronLeft size="1em" />}</button>
         </div>
 
         <div className="csb-section-label">Main menu</div>
@@ -167,6 +188,11 @@ export default function CompaniesSidebar({ collapsed = false, onToggle }: Sideba
           <p>You're on the <strong>Starter plan</strong>. Upgrade for unlimited campaigns and email automation.</p>
           <Link href="/companies/settings?tab=billing">Upgrade plan →</Link>
         </div>
+
+        <button className="csb-signout" onClick={handleSignOut} title="Sign out">
+          <span className="csb-icon"><LogOut size="1em" /></span>
+          <span className="csb-label">Sign out</span>
+        </button>
 
         <div className="csb-user">
           <div className="csb-avatar">{initials}</div>

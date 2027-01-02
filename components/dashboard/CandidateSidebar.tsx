@@ -1,5 +1,6 @@
 "use client";
 
+import { ChartColumn, ChevronLeft, ChevronRight, LayoutDashboard, LogOut, Mic } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuthActions, useAuthState } from "@/lib/hooks/useAuth";
@@ -7,15 +8,17 @@ import { useAuthActions, useAuthState } from "@/lib/hooks/useAuth";
 interface Props {
   collapsed: boolean;
   onToggle:  () => void;
+  mobileOpen: boolean;
+  onClose:   () => void;
 }
 
 const NAV = [
-  { href: "/dashboard",          icon: "⊞",  label: "Dashboard" },
-  { href: "/dashboard/practice", icon: "🎙", label: "Practice"  },
-  { href: "/dashboard/feedback", icon: "📊", label: "Feedback"  },
+  { href: "/dashboard",          icon: <LayoutDashboard size="1em" />,  label: "Dashboard" },
+  { href: "/dashboard/practice", icon: <Mic size="1em" />, label: "Practice"  },
+  { href: "/dashboard/feedback", icon: <ChartColumn size="1em" />, label: "Feedback"  },
 ];
 
-export default function CandidateSidebar({ collapsed, onToggle }: Props) {
+export default function CandidateSidebar({ collapsed, onToggle, mobileOpen, onClose }: Props) {
   const pathname    = usePathname();
   const router      = useRouter();
   const { user }    = useAuthState();
@@ -207,13 +210,18 @@ export default function CandidateSidebar({ collapsed, onToggle }: Props) {
   };
 
   return (
-    <aside style={s.sidebar}>
+    <aside
+      style={s.sidebar}
+      className={`side-drawer ${mobileOpen ? "open" : ""}`}
+      // Close the phone menu after choosing a page.
+      onClick={e => { if ((e.target as HTMLElement).closest("a")) onClose(); }}
+    >
 
       {/* ── Logo + collapse toggle ── */}
       <div style={s.top}>
         <Link href="/" style={s.logo}>Nervo</Link>
-        <button style={s.toggle} onClick={onToggle}>
-          {collapsed ? "→" : "←"}
+        <button style={s.toggle} className="side-toggle" onClick={onToggle} aria-label="Collapse menu">
+          {collapsed ? <ChevronRight size="1em" /> : <ChevronLeft size="1em" />}
         </button>
       </div>
 
@@ -234,7 +242,7 @@ export default function CandidateSidebar({ collapsed, onToggle }: Props) {
       {/* ── Sign out ── */}
       <div style={s.logoutWrap}>
         <button style={s.logoutBtn} onClick={handleSignOut}>
-          <span style={s.icon}>🚪</span>
+          <span style={s.icon}><LogOut size="1em" /></span>
           <span style={s.logoutLabel}>Sign out</span>
         </button>
       </div>

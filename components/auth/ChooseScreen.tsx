@@ -1,5 +1,6 @@
 "use client";
 
+import { Building2, Target } from "lucide-react";
 import { GoogleButton, AuthDivider, FooterNote, AuthFieldStyles } from "./AuthFormFields";
 
 interface Props {
@@ -70,7 +71,7 @@ export default function ChooseScreen({ onCompany, onCandidate, onSignIn, onGoogl
       {/* Audience picker */}
       <div className="cs-cards" style={{ marginTop: 20 }}>
         <button className="cs-card company" onClick={onCompany}>
-          <div className="cs-icon ci-company">🏢</div>
+          <div className="cs-icon ci-company"><Building2 size="1em" /></div>
           <div className="cs-text">
             <div className="cs-title">I'm hiring</div>
             <div className="cs-desc">Automate interviews and find culture-fit candidates</div>
@@ -79,7 +80,7 @@ export default function ChooseScreen({ onCompany, onCandidate, onSignIn, onGoogl
         </button>
 
         <button className="cs-card candidate" onClick={onCandidate}>
-          <div className="cs-icon ci-candidate">🎯</div>
+          <div className="cs-icon ci-candidate"><Target size="1em" /></div>
           <div className="cs-text">
             <div className="cs-title">I'm job hunting</div>
             <div className="cs-desc">Practice AI interviews and improve before the real thing</div>

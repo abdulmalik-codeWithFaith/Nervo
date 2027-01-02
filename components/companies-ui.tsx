@@ -170,7 +170,7 @@ export function CompaniesStyles() {
 
 /* ── StatCard ── */
 interface StatCardProps {
-  icon: string; num: string; label: string;
+  icon: React.ReactNode; num: string; label: string;
   delta?: string; deltaType?: "up"|"down"|"neu"; colorClass?: string;
 }
 export function StatCard({ icon, num, label, delta, deltaType = "up", colorClass = "stat-purple" }: StatCardProps) {
@@ -217,7 +217,7 @@ export function ScoreBars({ items }: ScoreBarProps) {
 }
 
 /* ── Empty state ── */
-interface EmptyProps { icon: string; title: string; body: string; action?: React.ReactNode }
+interface EmptyProps { icon: React.ReactNode; title: string; body: string; action?: React.ReactNode }
 export function EmptyState({ icon, title, body, action }: EmptyProps) {
   return (
     <div className="empty-state">

@@ -1,5 +1,6 @@
 "use client";
 
+import { Check, CircleCheck, Link2, X } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CompaniesStyles } from "@/components/companies-ui";
@@ -246,17 +247,17 @@ function CampaignWizard({ existingCompanyName }: { existingCompanyName: string }
         <div className="wiz-card">
           {generatedLink ? (
             <div className="wiz-success">
-              <div className="wiz-success-icon">✅</div>
+              <div className="wiz-success-icon"><CircleCheck size="1em" /></div>
               <div className="wiz-title">Campaign is live</div>
               <p className="wiz-sub" style={{ marginTop: 0 }}>
                 Share this link anywhere — LinkedIn, job boards, your careers page.
                 Applicants who submit will pick one of your interview slots.
               </p>
               <div className="wiz-link-box">
-                <span>🔗</span>
+                <span><Link2 size="1em" /></span>
                 <span className="wiz-link-text">{generatedLink}</span>
                 <button className="link-copy" onClick={copyLink} style={{ background: "none", border: "none", color: "#a78bfa", cursor: "pointer", fontSize: 12 }}>
-                  {copied ? "Copied ✓" : "Copy"}
+                  {copied ? <>Copied <Check size="1em" /></> : "Copy"}
                 </button>
               </div>
               <button
@@ -334,7 +335,7 @@ function CampaignWizard({ existingCompanyName }: { existingCompanyName: string }
                     {form.skills.map(s => (
                       <span className="wiz-tag" key={s}>
                         {s}
-                        <button onClick={() => removeSkill(s)}>×</button>
+                        <button onClick={() => removeSkill(s)} aria-label="Remove"><X size="1em" /></button>
                       </span>
                     ))}
                   </div>
@@ -387,7 +388,7 @@ function CampaignWizard({ existingCompanyName }: { existingCompanyName: string }
                     {form.slots.map(s => (
                       <span className="wiz-tag" key={s}>
                         {new Date(s).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
-                        <button onClick={() => removeSlot(s)}>×</button>
+                        <button onClick={() => removeSlot(s)} aria-label="Remove"><X size="1em" /></button>
                       </span>
                     ))}
                   </div>

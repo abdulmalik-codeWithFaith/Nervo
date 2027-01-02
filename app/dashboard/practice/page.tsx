@@ -1,5 +1,6 @@
 "use client";
 
+import { Hourglass, Mic, MicOff, Phone, PhoneOff } from "lucide-react";
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
@@ -41,12 +42,15 @@ const QUESTIONS = [
   "What's your approach when you disagree with your manager's decision?",
 ];
 
-const FOLLOW_UPS = [
-  "That's really helpful, thank you. Let me follow up on that —",
-  "Interesting — I'd love to dig a little deeper. Here's my next question —",
-  "Good, that gives me a clear picture. Let's keep going —",
-  "I appreciate the detail there. Moving on —",
+// Said out loud straight away, while the next question is being written.
+const ACKNOWLEDGEMENTS = [
+  "Okay, thank you.",
+  "Got it, thanks.",
+  "Alright, that's helpful.",
+  "Thanks for sharing that.",
 ];
+
+const WAITING_LINES = ["Noting that down…", "Going over your answer…", "Lining up the next question…"];
 
 function speak(text: string, onEnd: () => void) {
   if (typeof window === "undefined") return;
@@ -71,6 +75,7 @@ export default function PracticePage() {
   const currentQuestionRef = useRef(QUESTIONS[0]);
   const callIdRef = useRef(0);
   const [saving, setSaving] = useState(false);
+  const [waitingLine, setWaitingLine] = useState(0);
 
   // Ask our own server, which talks to the AI service.
   async function callAI(action: "question" | "score") {
@@ -83,7 +88,8 @@ export default function PracticePage() {
           action, role: targetRole || "Software Engineer", level: experienceLevel,
           type: interviewType, history: answersRef.current,
         }),
-        signal: AbortSignal.timeout(30000),
+        // A question must arrive quickly; scoring can take longer.
+        signal: AbortSignal.timeout(action === "question" ? 7000 : 30000),
       });
       return res.ok ? await res.json() : null;
     } catch (e) {
@@ -195,16 +201,30 @@ export default function PracticePage() {
     const callId = callIdRef.current;
     (async () => {
       const nextIndex = questionIndexRef.current + 1;
-      if (nextIndex < QUESTIONS.length) {
-        const reply = await callAI("question");
+      const more = nextIndex < QUESTIONS.length;
+
+      // Start writing the next question while the interviewer acknowledges the answer.
+      const request = more ? callAI("question") : Promise.resolve(null);
+      const ack = ACKNOWLEDGEMENTS[(nextIndex - 1) % ACKNOWLEDGEMENTS.length];
+      setCallStatus("ai-speaking");
+      setAiCaption(ack);
+      await new Promise<void>(done => {
+        const limit = setTimeout(done, 3000); // some browsers never report the end
+        speak(ack, () => { clearTimeout(limit); done(); });
+      });
+      if (callId !== callIdRef.current || !activeRef.current) return;
+      setWaitingLine(0);
+      setCallStatus("processing");
+
+      if (more) {
+        const reply = await request;
         // Ignore the reply if this call ended while we were waiting.
         if (callId !== callIdRef.current || !activeRef.current) return;
-        const fu = FOLLOW_UPS[Math.floor(Math.random() * FOLLOW_UPS.length)];
         const question: string = reply?.question ?? QUESTIONS[nextIndex];
         currentQuestionRef.current = question;
         questionIndexRef.current = nextIndex;
         setQuestionIndex(nextIndex);
-        aiSpeak(reply?.question ? question : `${fu} ${question}`);
+        aiSpeak(question);
       } else {
         aiSpeak("That wraps up our session. Thank you for practising with me.", true);
       }
@@ -212,6 +232,12 @@ export default function PracticePage() {
   }
 
   useEffect(() => { answerRef.current = handleUserAnswer; });
+
+  useEffect(() => {
+    if (callStatus !== "processing") return;
+    const t = setInterval(() => setWaitingLine(n => Math.min(n + 1, WAITING_LINES.length - 1)), 1800);
+    return () => clearInterval(t);
+  }, [callStatus]);
 
   // Release the mic, voice and timers when the call ends or the page closes.
   const cleanUp = useCallback(() => {
@@ -416,6 +442,7 @@ export default function PracticePage() {
         .wb:nth-child(7){animation-delay:0.1s; height:16px}
         .wb.flat { animation: none; height: 4px !important; opacity: 0.25; }
 
+        .ctrl, .mic-btn { color: #fff; }
         .status-text {
           font-size: 12px; color: #8b8aa6; margin-bottom: 10px; text-align: center; min-height: 18px;
         }
@@ -543,7 +570,7 @@ export default function PracticePage() {
             </div>
 
             <button className="btn-start-call" onClick={startCall}>
-              <span>📞</span> Start voice interview
+              <span><Phone size="1em" /></span> Start voice interview
             </button>
             <p className="mic-note">
               Nervo will request <span>microphone access</span> · Works best in Chrome
@@ -575,9 +602,9 @@ export default function PracticePage() {
                   <div className="orb-shine" />
                 </div>
                 <div className="orb-tag">
-                  {callStatus === "ai-speaking" ? "Speaking…" :
+                  {callStatus === "ai-speaking" ? "Speaking" :
                    callStatus === "listening"   ? "Your turn" :
-                   callStatus === "processing"  ? "Processing…" : "Nervo AI"}
+                   callStatus === "processing"  ? "Taking notes" : "Nervo AI"}
                 </div>
               </div>
 
@@ -588,38 +615,38 @@ export default function PracticePage() {
               </div>
 
               <p className="status-text">
-                {callStatus === "ai-speaking" ? aiCaption.slice(0, 55) + (aiCaption.length > 55 ? "…" : "") :
-                 callStatus === "listening"   ? "Listening — speak your answer" :
-                 callStatus === "processing"  ? "Got it, thinking…" :
-                 interviewDone               ? "Interview complete ✓" :
-                 muted                       ? "Muted" : "Connecting…"}
+                {callStatus === "ai-speaking" ? aiCaption :
+                 callStatus === "listening"   ? "I'm listening. Take your time." :
+                 callStatus === "processing"  ? WAITING_LINES[waitingLine] :
+                 interviewDone               ? "Interview complete" :
+                 muted                       ? "Muted" : "Your interviewer is joining…"}
               </p>
 
               {/* caption / mic ring */}
               {callStatus === "listening" && (
                 <>
                   <div className={`caption ${liveCaption ? "active" : "dim"}`}>
-                    {liveCaption || "Start speaking…"}
+                    {liveCaption || "Whenever you're ready…"}
                   </div>
                   <div className="mic-ring-outer">
                     <div className="mic-pulse" />
                     <div className="mic-pulse" />
-                    <div className="mic-btn on">🎙</div>
+                    <div className="mic-btn on"><Mic size="1em" /></div>
                   </div>
                 </>
               )}
 
               {callStatus === "processing" && (
                 <div className="mic-ring-outer">
-                  <div className="mic-btn proc">⏳</div>
+                  <div className="mic-btn proc"><Hourglass size="1em" /></div>
                 </div>
               )}
 
               <div className="controls">
                 <button className={`ctrl ctrl-mute ${muted ? "muted" : ""}`} onClick={toggleMute} title={muted ? "Unmute" : "Mute"}>
-                  {muted ? "🔇" : "🎤"}
+                  {muted ? <MicOff size="1em" /> : <Mic size="1em" />}
                 </button>
-                <button className="ctrl ctrl-end" onClick={endCall} disabled={saving} title="End call">📵</button>
+                <button className="ctrl ctrl-end" onClick={endCall} disabled={saving} title="End call"><PhoneOff size="1em" /></button>
               </div>
 
               {saving && !interviewDone && <p className="status-text">Saving and scoring your answers…</p>}

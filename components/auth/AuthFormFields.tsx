@@ -5,6 +5,7 @@
 // ─────────────────────────────────────────────────────────
 "use client";
 
+import { TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
 /* ── Styles injected once per page that uses these ── */
@@ -222,7 +223,7 @@ export function AuthDivider({ text }: { text: string }) {
 /* ── Error banner ── */
 export function ErrorBanner({ message }: { message: string }) {
   if (!message) return null;
-  return <div className="af-error-banner">⚠ {message}</div>;
+  return <div className="af-error-banner"><TriangleAlert size="1em" /> {message}</div>;
 }
 
 /* ── Terms checkbox ── */

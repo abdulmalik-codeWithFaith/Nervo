@@ -1,5 +1,6 @@
 "use client";
 
+import { Check, CircleCheck, ClipboardList, Link2, Users } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { CompaniesStyles, StatCard, CampaignStatus, EmptyState } from "@/components/companies-ui";
@@ -102,9 +103,9 @@ export default function CampaignsPage() {
 
       {/* stats */}
       <div className="cmp-stats anim-1">
-        <StatCard icon="📋" num={String(campaigns.length)} label="Total campaigns"  colorClass="stat-purple" />
-        <StatCard icon="✅" num={String(activeCount)}      label="Active now"       colorClass="stat-green" />
-        <StatCard icon="👥" num={String(applicantTotal)}   label="Total applicants" colorClass="stat-blue" />
+        <StatCard icon={<ClipboardList size="1em" />} num={String(campaigns.length)} label="Total campaigns"  colorClass="stat-purple" />
+        <StatCard icon={<CircleCheck size="1em" />} num={String(activeCount)}      label="Active now"       colorClass="stat-green" />
+        <StatCard icon={<Users size="1em" />} num={String(applicantTotal)}   label="Total applicants" colorClass="stat-blue" />
       </div>
 
       {/* filters + new btn */}
@@ -120,7 +121,7 @@ export default function CampaignsPage() {
       {/* campaigns grid */}
       {filtered.length === 0 ? (
         <EmptyState
-          icon="📋"
+          icon={<ClipboardList size="1em" />}
           title="No campaigns here"
           body="Create your first hiring campaign and start screening candidates automatically."
           action={<Link href="/companies/campaigns/new" className="btn btn-primary">Create campaign</Link>}
@@ -157,14 +158,14 @@ export default function CampaignsPage() {
 
                 <div className="cmp-actions">
                   <div className="cmp-link-box">
-                    <span>🔗</span>
+                    <span><Link2 size="1em" /></span>
                     <span className="cmp-link-text">/apply/{c.id}</span>
                     <button
                       className="cmp-copy-btn"
                       disabled={c.status !== "Active"}
                       onClick={() => copyLink(c.id)}
                     >
-                      {c.status !== "Active" ? c.status : copied === c.id ? "Copied ✓" : "Copy"}
+                      {c.status !== "Active" ? c.status : copied === c.id ? <>Copied <Check size="1em" /></> : "Copy"}
                     </button>
                   </div>
                   {capReached && <span className="cmp-cap-full">Cap reached</span>}

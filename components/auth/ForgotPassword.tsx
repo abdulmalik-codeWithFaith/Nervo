@@ -1,5 +1,6 @@
 "use client";
 
+import { MailOpen } from "lucide-react";
 import { useState } from "react";
 import {
   TextField, ErrorBanner,
@@ -34,7 +35,7 @@ export default function ForgotPassword({ onBack }: Props) {
           background: "rgba(74,222,128,0.06)", border: "1px solid rgba(74,222,128,0.2)",
           borderRadius: 14,
         }}>
-          <div style={{ fontSize: 36, marginBottom: 14 }}>📬</div>
+          <div style={{ fontSize: 36, marginBottom: 14 }}><MailOpen size="1em" /></div>
           <h3 style={{ fontFamily: "var(--font-syne)", fontSize: 18, fontWeight: 700, color: "#fff", marginBottom: 8 }}>
             Check your inbox
           </h3>

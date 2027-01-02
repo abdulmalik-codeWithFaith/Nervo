@@ -2,6 +2,7 @@
 
 // app/dashboard/page.tsx
 
+import { Flame, Handshake, Mic, Ruler, Target, Timer, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import {
   useCandidateProfile,
@@ -13,7 +14,7 @@ import {
 function StatCard({
   icon, num, label, delta, deltaType = "up", accent = "purple",
 }: {
-  icon: string; num: string | number; label: string;
+  icon: React.ReactNode; num: string | number; label: string;
   delta?: string; deltaType?: "up" | "neu"; accent?: string;
 }) {
   const colors: Record<string, string> = {
@@ -49,7 +50,7 @@ function avg(s: { tech: number; comm: number; conf: number; prob: number }) {
 function EmptySessions() {
   return (
     <div className="db-empty">
-      <div className="db-empty-icon">🎙</div>
+      <div className="db-empty-icon"><Mic size="1em" /></div>
       <h3>No interviews yet</h3>
       <p>Start your first AI voice interview and your results will appear here.</p>
       <Link href="/dashboard/practice" className="db-btn-primary">
@@ -235,7 +236,7 @@ export default function DashboardPage() {
         <div className="db-welcome anim-1">
           <div>
             <h2>
-              {loading ? "Loading…" : `${greeting}, ${firstName} 👋`}
+              {loading ? "Loading…" : `${greeting}, ${firstName}`}
             </h2>
             <p>
               {stats.totalSessions === 0
@@ -245,31 +246,31 @@ export default function DashboardPage() {
             </p>
           </div>
           <Link href="/dashboard/practice" className="db-btn-primary">
-            🎙 New interview
+            <Mic size="1em" /> New interview
           </Link>
         </div>
 
         {/* ── Stats ── */}
         <div className="db-stat-grid anim-2">
           <StatCard
-            icon="🎙" num={loading ? "—" : stats.totalSessions}
+            icon={<Mic size="1em" />} num={loading ? "—" : stats.totalSessions}
             label="Interviews done"
             delta={stats.totalSessions > 0 ? "total" : undefined}
             deltaType="neu" accent="purple"
           />
           <StatCard
-            icon="📈" num={loading ? "—" : stats.avgScore || "—"}
+            icon={<TrendingUp size="1em" />} num={loading ? "—" : stats.avgScore || "—"}
             label="Avg. overall score"
             delta={stats.avgScore > 0 ? "out of 100" : undefined}
             deltaType="neu" accent="blue"
           />
           <StatCard
-            icon="⏱" num={loading ? "—" : stats.totalMinutes > 0 ? `${stats.totalMinutes}m` : "—"}
+            icon={<Timer size="1em" />} num={loading ? "—" : stats.totalMinutes > 0 ? `${stats.totalMinutes}m` : "—"}
             label="Total practice time"
             accent="green"
           />
           <StatCard
-            icon="🔥" num={loading ? "—" : stats.streak || 0}
+            icon={<Flame size="1em" />} num={loading ? "—" : stats.streak || 0}
             label="Day streak"
             delta={stats.streak > 0 ? "Keep it up!" : undefined}
             deltaType="up" accent="pink"
@@ -309,7 +310,7 @@ export default function DashboardPage() {
                 const score = s.scores ? avg(s.scores) : null;
                 return (
                   <Link href="/dashboard/feedback" className="db-session-row" key={s.id}>
-                    <div className="db-session-icon">🎙</div>
+                    <div className="db-session-icon"><Mic size="1em" /></div>
                     <div className="db-session-info">
                       <div className="db-session-role">{s.role}</div>
                       <div className="db-session-meta">{s.interviewType} · {s.date} · {s.duration}</div>
@@ -392,9 +393,9 @@ export default function DashboardPage() {
               <div className="db-card-hd"><h3>Focus for next session</h3></div>
               <div className="db-tips">
                 {[
-                  { icon: "🎯", title: "Lead with the outcome", body: "Start every answer with the result, then explain how you got there." },
-                  { icon: "📏", title: "Quantify your impact",  body: "Add numbers wherever you can — percentages, time saved, team size." },
-                  { icon: "🤝", title: "Show collaboration",    body: "Mention how you brought others in, not just what you did alone." },
+                  { icon: <Target size="1em" />, title: "Lead with the outcome", body: "Start every answer with the result, then explain how you got there." },
+                  { icon: <Ruler size="1em" />, title: "Quantify your impact",  body: "Add numbers wherever you can — percentages, time saved, team size." },
+                  { icon: <Handshake size="1em" />, title: "Show collaboration",    body: "Mention how you brought others in, not just what you did alone." },
                 ].map(t => (
                   <div className="db-tip" key={t.title}>
                     <span className="db-tip-icon">{t.icon}</span>

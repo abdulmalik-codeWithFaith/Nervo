@@ -1,2 +1,12 @@
 @import "tailwindcss";
 
+
+/* Icons sit in line with text and match its size and colour. */
+.lucide {
+  display: inline-block;
+  vertical-align: -0.125em;
+  flex-shrink: 0;
+}
+
+/* Call buttons don't inherit a text colour, so set one for their icons. */
+.ctrl, .mic-btn { color: #fff; }

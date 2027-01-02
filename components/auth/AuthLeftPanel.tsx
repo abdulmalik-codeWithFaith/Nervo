@@ -1,5 +1,6 @@
 "use client";
 
+import { Building2, ChartColumn, ClipboardList, FileText, Lock, MailOpen, Mic, Target, TrendingUp, Zap } from "lucide-react";
 import Link from "next/link";
 
 type PanelMode = "choose" | "company" | "candidate" | "signin" | "forgot";
@@ -8,46 +9,46 @@ const CONTENT: Record<PanelMode, {
   eyebrow: string;
   heading: React.ReactNode;
   body: string;
-  proofs: { icon: string; text: React.ReactNode }[];
+  proofs: { icon: React.ReactNode; text: React.ReactNode }[];
 }> = {
   choose: {
     eyebrow: "AI Hiring Assistant",
     heading: <>Automate hiring.<br />Hire for <span className="grad">culture and skill.</span></>,
     body: "Whether you're a recruiter screening candidates at scale or a job seeker preparing for your next role — Nervo has you covered.",
     proofs: [
-      { icon: "🏢", text: <><strong>For companies</strong> — automate first-round interviews and surface the best candidates</> },
-      { icon: "🎯", text: <><strong>For candidates</strong> — practice with AI and land the role you're aiming for</> },
-      { icon: "🔒", text: <><strong>Your data stays yours</strong> — never sold, never shared</> },
+      { icon: <Building2 size="1em" />, text: <><strong>For companies</strong> — create hiring campaigns and collect applications</> },
+      { icon: <Target size="1em" />, text: <><strong>For candidates</strong> — practice with AI and land the role you're aiming for</> },
+      { icon: <Lock size="1em" />, text: <><strong>AI-powered practice</strong> — your answers are sent to an AI provider for questions and scoring</> },
     ],
   },
   company: {
     eyebrow: "AI Hiring Assistant",
     heading: <>Stop interviewing everyone.<br /><span className="grad">Interview the right ones.</span></>,
-    body: "Nervo runs first-round interviews at scale — evaluating both technical ability and culture fit — so your team only reviews the candidates who matter.",
+    body: "Create a campaign, share one link, and see every applicant in one place. AI first-round interviews for companies are coming soon.",
     proofs: [
-      { icon: "⚡", text: <><strong>6× faster</strong> first-round screening vs. manual interviews</> },
-      { icon: "🎯", text: <><strong>Culture fit scoring</strong> alongside technical evaluation</> },
-      { icon: "📊", text: <><strong>Ranked shortlists</strong> with transcripts and hiring recommendations</> },
+      { icon: <Zap size="1em" />, text: <><strong>Applications in one place</strong> — share one link and see who applied</> },
+      { icon: <Target size="1em" />, text: <><strong>One apply link</strong> for each campaign</> },
+      { icon: <ChartColumn size="1em" />, text: <><strong>Applicant lists</strong> that update as people apply</> },
     ],
   },
   candidate: {
     eyebrow: "Interview Practice",
     heading: <>Practice until the real thing<br /><span className="grad">feels easy.</span></>,
-    body: "Nervo simulates real recruiter interviews based on your resume and target role — with voice questions, live feedback, and scores that show exactly where to improve.",
+    body: "Practise interviews for your target role, with voice questions, feedback, and scores that show where to improve.",
     proofs: [
-      { icon: "🎙", text: <><strong>AI voice interviews</strong> tailored to your resume and job description</> },
-      { icon: "📈", text: <><strong>Scores across 4 dimensions</strong> — technical, communication, confidence, problem-solving</> },
-      { icon: "📄", text: <><strong>Resume analyzer</strong> with ATS score and job match scoring</> },
+      { icon: <Mic size="1em" />, text: <><strong>AI voice interviews</strong> for your target role</> },
+      { icon: <TrendingUp size="1em" />, text: <><strong>Scores across 4 dimensions</strong> — technical, communication, confidence, problem-solving</> },
+      { icon: <FileText size="1em" />, text: <><strong>Resume analyser</strong> coming soon</> },
     ],
   },
   signin: {
     eyebrow: "Welcome back",
     heading: <>Good to see<br />you again.<br /><span className="grad">Let's keep going.</span></>,
-    body: "Sign back in to access your campaigns, candidate reports, and practice sessions.",
+    body: "Sign back in to access your campaigns, applicants, and practice sessions.",
     proofs: [
-      { icon: "📋", text: <><strong>Your campaigns</strong> and candidate reports are waiting</> },
-      { icon: "📊", text: <><strong>Track your progress</strong> across every practice session</> },
-      { icon: "🔒", text: <><strong>Secure sign-in</strong> — your data is always private</> },
+      { icon: <ClipboardList size="1em" />, text: <><strong>Your campaigns</strong> and applicants are waiting</> },
+      { icon: <ChartColumn size="1em" />, text: <><strong>Track your progress</strong> across every practice session</> },
+      { icon: <Lock size="1em" />, text: <><strong>Secure sign-in</strong> — powered by Firebase Authentication</> },
     ],
   },
   forgot: {
@@ -55,8 +56,8 @@ const CONTENT: Record<PanelMode, {
     heading: <>We'll get you<br /><span className="grad">back in.</span></>,
     body: "Enter your email and we'll send you a link to reset your password. It only takes a moment.",
     proofs: [
-      { icon: "📬", text: <><strong>Check your inbox</strong> — the link arrives in under a minute</> },
-      { icon: "🔒", text: <><strong>Secure reset</strong> — link expires after 1 hour</> },
+      { icon: <MailOpen size="1em" />, text: <><strong>Check your inbox</strong> — the link arrives in under a minute</> },
+      { icon: <Lock size="1em" />, text: <><strong>Secure reset</strong> — link expires after 1 hour</> },
     ],
   },
 };

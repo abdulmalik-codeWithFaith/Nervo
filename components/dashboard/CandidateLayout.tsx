@@ -2,6 +2,7 @@
 
 // components/dashboard/CandidateLayout.tsx
 
+import { Menu, Mic } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
@@ -21,6 +22,7 @@ export default function CandidateLayout({ children }: { children: React.ReactNod
   const pathname                = usePathname();
   const { user, initializing }  = useAuthState();
   const [collapsed, setCollapsed] = useState(false);
+  const [menuOpen, setMenuOpen]   = useState(false); // phones only
   const [checking, setChecking]   = useState(true); // checking accountType
 
   useEffect(() => {
@@ -117,16 +119,44 @@ export default function CandidateLayout({ children }: { children: React.ReactNod
           .cl-main { margin-left: 0; }
           .cl-topbar, .cl-content { padding-left: 16px; padding-right: 16px; }
         }
+        .side-menu-btn, .side-backdrop { display: none; }
+        @media (max-width: 768px) {
+          .side-drawer {
+            transform: translateX(-100%); visibility: hidden;
+            transition: transform 0.22s ease, visibility 0.22s !important;
+          }
+          .side-drawer.open { transform: none; visibility: visible; }
+          .side-toggle { display: none !important; }
+          .side-menu-btn {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 34px; height: 34px; margin-right: 10px; border-radius: 8px;
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+            color: #fff; cursor: pointer; font-size: 16px;
+          }
+          .side-backdrop {
+            display: block; position: fixed; inset: 0; z-index: 35;
+            background: rgba(0,0,0,0.6); border: 0;
+          }
+        }
       `}</style>
 
       <div className="cl-glow" aria-hidden="true" />
       <div className="cl-shell">
-        <CandidateSidebar collapsed={collapsed} onToggle={() => setCollapsed(c => !c)} />
+        <CandidateSidebar
+          collapsed={collapsed && !menuOpen}
+          onToggle={() => setCollapsed(c => !c)}
+          mobileOpen={menuOpen}
+          onClose={() => setMenuOpen(false)}
+        />
+        {menuOpen && <button className="side-backdrop" onClick={() => setMenuOpen(false)} aria-label="Close menu" />}
         <div className="cl-main">
           <header className="cl-topbar">
-            <h1>{title}</h1>
+            <div style={{ display: "flex", alignItems: "center" }}>
+              <button className="side-menu-btn" onClick={() => setMenuOpen(true)} aria-label="Open menu"><Menu size="1em" /></button>
+              <h1>{title}</h1>
+            </div>
             <Link href="/dashboard/practice" className="cl-topbar-btn">
-              🎙 New interview
+              <Mic size="1em" /> New interview
             </Link>
           </header>
           <main className="cl-content">{children}</main>

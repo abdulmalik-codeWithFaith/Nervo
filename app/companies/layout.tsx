@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { Menu } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -19,6 +20,7 @@ const PAGE_TITLES: Record<string, string> = {
 
 export default function CompaniesLayout({ children }: Props) {
   const [collapsed, setCollapsed] = useState(false);
+  const [menuOpen,  setMenuOpen]  = useState(false); // phones only
   const [checking,  setChecking]  = useState(true);
   const pathname                  = usePathname();
   const router                    = useRouter();
@@ -92,7 +94,7 @@ export default function CompaniesLayout({ children }: Props) {
           background: rgba(5,5,15,0.88); backdrop-filter: blur(20px);
           border-bottom: 1px solid rgba(255,255,255,0.05);
         }
-        .cl-topbar-left { display: flex; align-items: center; gap: 10px; }
+        .cl-topbar-left { display: flex; align-items: center; }
         .cl-topbar-left h1 {
           font-family: var(--font-syne), sans-serif;
           font-size: 15px; font-weight: 700; color: #fff; letter-spacing: -0.2px;
@@ -129,16 +131,42 @@ export default function CompaniesLayout({ children }: Props) {
           .cl-topbar { padding: 0 16px; }
           .cl-content { padding: 20px 16px; }
         }
+        .side-menu-btn, .side-backdrop { display: none; }
+        @media (max-width: 768px) {
+          .side-drawer {
+            transform: translateX(-100%); visibility: hidden;
+            transition: transform 0.22s ease, visibility 0.22s !important;
+          }
+          .side-drawer.open { transform: none; visibility: visible; }
+          .side-toggle { display: none !important; }
+          .side-menu-btn {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 34px; height: 34px; margin-right: 10px; border-radius: 8px;
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+            color: #fff; cursor: pointer; font-size: 16px;
+          }
+          .side-backdrop {
+            display: block; position: fixed; inset: 0; z-index: 35;
+            background: rgba(0,0,0,0.6); border: 0;
+          }
+        }
       `}</style>
 
       <div className="cl-glow" aria-hidden="true" />
       <div className="cl-shell">
-        <CompaniesSidebar collapsed={collapsed} onToggle={() => setCollapsed(c => !c)} />
+        <CompaniesSidebar
+          collapsed={collapsed && !menuOpen}
+          onToggle={() => setCollapsed(c => !c)}
+          mobileOpen={menuOpen}
+          onClose={() => setMenuOpen(false)}
+        />
+        {menuOpen && <button className="side-backdrop" onClick={() => setMenuOpen(false)} aria-label="Close menu" />}
 
         <div className="cl-main">
           {/* Topbar */}
           <header className="cl-topbar">
             <div className="cl-topbar-left">
+              <button className="side-menu-btn" onClick={() => setMenuOpen(true)} aria-label="Open menu"><Menu size="1em" /></button>
               <h1>{title}</h1>
             </div>
             <div className="cl-topbar-right">
